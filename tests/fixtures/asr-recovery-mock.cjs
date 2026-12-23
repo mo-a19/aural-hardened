@@ -62,7 +62,7 @@ class FakeAsr extends EventEmitter {
 }
 
 Module._load = function(request, parent) {
-  if (parent?.filename.endsWith('/server/voice-relay.ts')) {
+  if (parent?.filename?.replaceAll('\\', '/').endsWith('/server/voice-relay.ts')) {
     if (request === './streaming-asr') return {
       resolveAsrProvider: () => 'qwen-audio',
       connectStreamingAsr: async (options) => new FakeAsr(options),

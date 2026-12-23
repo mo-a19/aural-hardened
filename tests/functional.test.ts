@@ -411,7 +411,8 @@ test("live captions stay visible while drafts pulse across pending and resumed s
   assert.ok(caption && live);
   // Sample through both processing/listening transitions: the same DOM nodes
   // remain visible while the draft pulses continuously across provider updates.
-  for (let i = 0; i < 32; i++) {
+  // Counted in time, not samples: on a slow computer 32 samples outlast the draft.
+  for (const end = Date.now() + 1_800; Date.now() < end;) {
     assert.equal(await caption.evaluate(el => el.isConnected && el.getBoundingClientRect().height > 0), true);
     assert.equal(await live.evaluate(el => el.isConnected && getComputedStyle(el).animationName === "pulse"), true);
     assert.equal((await caption.textContent())?.includes("My earlier answer"), false, "current draft must take priority over a previous user turn");

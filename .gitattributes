@@ -1,0 +1,2 @@
+# Tests compare source text, so files keep LF line endings on Windows too.
+* text=auto eol=lf
