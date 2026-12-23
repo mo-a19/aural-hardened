@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Public interview, session and invite routes return a fixed list of fields.
+- AI chat and media uploads require a matching session, and check size, type and speed.
+- Links opened by the server can't reach private addresses.
+- Security headers, voice relay origin list and message size limit.
+- Updated packages with known problems; replaced cheerio with htmlparser2.
+
 ### Added
 
 - Optional Qwen realtime and Qwen Audio streaming transcription for the primary voice relay; Seed remains the default.

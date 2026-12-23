@@ -1,3 +1,33 @@
+> **This is my improved copy of [Aural](https://github.com/1146345502/aural-oss), an open-source AI interview platform by AuraTerra Nexus and its contributors (MIT).**
+> Aural is not my original project. The full history is kept, so every original commit still shows its author. I reviewed the code, fixed what I found and tested it.
+
+## What I changed
+
+**Safety and privacy**
+- **Candidate privacy:** interview links only send candidates what their page needs. Grading criteria, other people's emails and AI settings stay on the server.
+- **AI costs:** a chat reply needs a running session of that interview. Message size and speed are limited.
+- **Uploads:** recordings and screenshots need a real session, a safe name, an allowed file type and a reasonable size.
+- **Links:** importing a job page can't reach private network addresses, also not through a redirect.
+- **Hostile files and pages:** PDF size is limited while the file arrives, and page reading no longer slows down on very deep pages.
+- **Packages:** the npm audit went from 31 known problems (2 critical) to 0.
+- **Browser protection:** security headers, and an optional list of websites that may use the voice servers.
+
+**Reliability**
+- The tests now pass on Windows. Before, 4 of 412 failed there.
+- 10 new tests act like a stranger attacking the public routes.
+- A caption test no longer fails on slow computers.
+
+**Checked:** 422 unit tests, 17 browser tests, types, lint and the production build.
+
+**Not done yet**
+- I tested with a made-up database and AI service, not with a real Supabase project or real voice calls.
+- The voice servers don't check for a valid interview session. Set `VOICE_RELAY_ALLOWED_ORIGINS` in production. It stops other websites, but not a program that fakes its address.
+- For voice interviews, the interview's objective is still sent to the candidate's browser, because the voice server gets its instructions from there.
+- Developer API keys are stored as plain text in the database.
+- Rate limits are counted per server, so they are looser when several servers run.
+
+---
+
 <p align="center">
   <strong>English</strong> &nbsp;·&nbsp;
   <a href="README.zh-CN.md">简体中文</a>
