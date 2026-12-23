@@ -2,19 +2,60 @@ import { buildInterviewerPrompt } from "@/lib/ai/prompts/interviewer";
 import { getProvider } from "@/lib/ai/registry";
 import type { LLMMessage } from "@/lib/ai/types";
 import { createLogger } from "@/lib/logger";
+import { limitByAddress, limitBySession } from "@/lib/request-guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 const log = createLogger("api/ai/chat");
 
 const MOVE_ON_PATTERN =
   /\b(next\s*question|move\s*on|skip\s*(this|it)?|next\s*one|let'?s\s*(move|continue)\s*(on|forward)?)\b/i;
 
+const MAX_CONVERSATION_LENGTH = 200_000;
+
+const chatRequestSchema = z.object({
+  sessionId: z.uuid(),
+  interviewId: z.uuid(),
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() }))
+    .max(500)
+    .nullish(),
+  currentQuestionIndex: z.number().int().min(0).max(1_000).nullish(),
+  manualNavigation: z.boolean().nullish(),
+});
+
 export async function POST(req: Request) {
-  const { sessionId, interviewId, messages, currentQuestionIndex, manualNavigation } =
-    await req.json();
+  const limited = limitByAddress(req, "chat", 120);
+  if (limited) return limited;
+
+  const parsed = chatRequestSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  const { sessionId, interviewId, messages, currentQuestionIndex, manualNavigation } = parsed.data;
+  if ((messages ?? []).reduce((sum, m) => sum + m.content.length, 0) > MAX_CONVERSATION_LENGTH) {
+    return NextResponse.json({ error: "The conversation is too long" }, { status: 413 });
+  }
 
   try {
+    // Every reply costs the owner money, so it needs a running session of this interview.
+    const { data: session } = await supabaseAdmin
+      .from("sessions")
+      .select("id, status")
+      .eq("id", sessionId)
+      .eq("interviewId", interviewId)
+      .maybeSingle();
+
+    if (!session) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+    if (session.status !== "IN_PROGRESS") {
+      return NextResponse.json({ error: "Session is no longer active" }, { status: 409 });
+    }
+    const sessionLimited = limitBySession(sessionId, "chat", 30);
+    if (sessionLimited) return sessionLimited;
+
     const { data: interview } = await supabaseAdmin
       .from("interviews")
       .select("*, questions(*)")
@@ -32,14 +73,8 @@ export async function POST(req: Request) {
     const provider = getProvider(interview.llmProvider);
 
     const conversationHistory: LLMMessage[] = (messages ?? [])
-      .filter(
-        (m: { role?: string; content?: string }) =>
-          typeof m.content === "string" && m.content.trim().length > 0,
-      )
-      .map((m: { role: "user" | "assistant"; content: string }) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content.trim(),
-      }));
+      .filter((m) => m.content.trim().length > 0)
+      .map((m) => ({ role: m.role, content: m.content.trim() }));
 
     const promptMessages = buildInterviewerPrompt({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,5 +1,6 @@
 import { isAbortError } from "@/lib/abort-error";
 import { createLogger } from "@/lib/logger";
+import { limitByAddress } from "@/lib/request-guards";
 import { NextResponse } from "next/server";
 import {
     detectTtsSourceEncoding,
@@ -19,6 +20,9 @@ const TTS_RESOURCE_ID = process.env.DOUBAO_TTS_RESOURCE_ID || "seed-tts-2.0";
 const TTS_VOICE_ZH = process.env.DOUBAO_VOICE_ZH || "";
 const TTS_VOICE_EN = process.env.DOUBAO_VOICE_EN || "";
 const TTS_SPEECH_RATE = resolveTtsSpeechRate();
+
+/** Longest text one request may turn into paid speech. */
+const MAX_TEXT_LENGTH = 5_000;
 
 type TtsClientFormat = "wav" | "mp3" | "pcm_f32le";
 
@@ -130,6 +134,9 @@ function toArrayBuffer(input: Uint8Array): ArrayBuffer {
  * `?format=pcm_f32le` only if the client decodes raw PCM itself.
  */
 export async function POST(req: Request) {
+  const limited = limitByAddress(req, "tts", 30);
+  if (limited) return limited;
+
   let body: { text?: unknown; language?: unknown };
   try {
     body = await req.json();
@@ -142,6 +149,9 @@ export async function POST(req: Request) {
 
   if (!rawText) {
     return NextResponse.json({ error: "Missing text" }, { status: 400 });
+  }
+  if (rawText.length > MAX_TEXT_LENGTH) {
+    return NextResponse.json({ error: "Text is too long" }, { status: 413 });
   }
 
   if (

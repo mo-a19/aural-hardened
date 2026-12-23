@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { getAuthUser } from "@/lib/auth";
 import { createLogger } from "@/lib/logger";
+import { MAX_PDF_BYTES, PayloadTooLargeError, readFormData } from "@/lib/request-guards";
 const log = createLogger("api/ai/parse-resume");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pdfParse = require("pdf-parse") as (
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const formData = await req.formData();
+    const formData = await readFormData(req, MAX_PDF_BYTES);
     const file = formData.get("file") as File | null;
     if (!file) {
       return new Response(
@@ -136,6 +137,9 @@ export async function POST(req: Request) {
       },
     });
   } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ error: err.message }, { status: 413 });
+    }
     log.error("Error:", err);
     const message = err instanceof Error ? err.message : "Internal server error";
     return new Response(

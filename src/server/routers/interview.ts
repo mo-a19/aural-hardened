@@ -1,3 +1,4 @@
+import { toPublicInterview } from "@/lib/public-interview";
 import { nanoid } from "@/lib/id";
 import { INTERVIEW_TEMPLATES } from "@/lib/interview-templates";
 import { getSessionOverallScore } from "@/lib/session-score";
@@ -300,7 +301,7 @@ export const interviewRouter = router({
         });
       }
 
-      return interview;
+      return toPublicInterview(interview);
     }),
 
   create: protectedProcedure

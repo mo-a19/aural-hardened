@@ -1,3 +1,4 @@
+import { toPublicCandidate } from "@/lib/public-interview";
 import { nanoid } from "@/lib/id";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -462,6 +463,6 @@ export const candidateRouter = router({
         });
       }
 
-      return candidate;
+      return toPublicCandidate(candidate);
     }),
 });

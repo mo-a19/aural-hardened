@@ -21,6 +21,7 @@
 import { randomUUID } from "crypto";
 import { config } from "dotenv";
 import { WebSocket, WebSocketServer } from "ws";
+import { relayGuard } from "./relay-guard";
 import { maxFollowUpsForDepth } from "../src/lib/follow-up-depth";
 import { bt } from "../src/lib/i18n";
 import { createLogger } from "../src/lib/logger";
@@ -784,7 +785,7 @@ function openStreamingAsr(asrConfig: BigModelAsrConfig, requestId: string) {
   });
 }
 
-const wss = new WebSocketServer({ port: RELAY_PORT, host: process.env.VOICE_RELAY_HOST || undefined });
+const wss = new WebSocketServer({ port: RELAY_PORT, host: process.env.VOICE_RELAY_HOST || undefined, ...relayGuard() });
 log.info(`ASR: provider=${ASR_PROVIDER}, model/resource=${ASR_PROVIDER === "qwen" ? QWEN_ASR_MODEL : ASR_PROVIDER === "qwen-audio" ? QWEN_AUDIO_ASR_MODEL : ASR_RESOURCE_ID}`);
 log.info(`ASR VAD: silence=${ASR_END_WINDOW_MS}ms${ASR_PROVIDER === "seed" ? `, force_to_speech=${ASR_FORCE_SPEECH_MS}ms` : `, noise_threshold=${QWEN_ASR_NOISE_THRESHOLD}`}`);
 log.info(`ASR final coalescing: normal=${ASR_FINAL_COALESCE_MS}ms, long=${ASR_LONG_FINAL_COALESCE_MS}ms, quiet=${ASR_PENDING_FINAL_QUIET_MS}ms, active_speech_hold=${ASR_ACTIVE_SPEECH_HOLD_MS}ms, max_active_hold=${ASR_PROVIDER === "seed" ? `${ASR_MAX_ACTIVE_SPEECH_HOLD_MS}ms` : "disabled"}, session_max_speech=${ASR_PROVIDER === "seed" ? `${ASR_SESSION_MAX_CONTINUOUS_SPEECH_MS}ms` : "disabled"}, stuck_rotate=${ASR_STUCK_TEXT_ROTATE_MS}ms, interim_stall_commit=${ASR_INTERIM_STALL_COMMIT_MS}ms`);

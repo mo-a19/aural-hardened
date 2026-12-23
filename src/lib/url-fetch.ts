@@ -1,3 +1,5 @@
+import { assertPublicUrl, fetchPublicUrl } from "@/lib/safe-fetch";
+
 const FETCH_TIMEOUT_MS = 15_000;
 const READER_BASE_URL = "https://r.jina.ai/";
 
@@ -71,11 +73,11 @@ export async function fetchUrlWithReaderFallback(
   options: FetchUrlOptions = {},
 ): Promise<UrlFetchResult> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const directResponse = await fetchImpl(targetUrl, {
+  assertPublicUrl(targetUrl);
+  const directResponse = await fetchPublicUrl(targetUrl, {
     headers: directFetchHeaders(),
-    redirect: "follow",
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
+  }, options.fetchImpl);
 
   if (!shouldUseReaderFallback(directResponse)) {
     return { response: directResponse, usedReaderFallback: false };

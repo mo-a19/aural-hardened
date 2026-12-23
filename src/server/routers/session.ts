@@ -1,5 +1,6 @@
 import { mergeRecordingEntries, mergeScreenshotEntries, shouldReplaceRecordingReference, type SessionRecordingEntry, type SessionScreenshotEntry } from "@/lib/session-media";
 import { createLogger } from "@/lib/logger";
+import { toPublicInterview, toPublicSession } from "@/lib/public-interview";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { filterAccessibleProjectIds, hasProjectAccess, protectedProcedure, publicProcedure, router } from "../trpc";
@@ -80,7 +81,7 @@ export const sessionRouter = router({
 
       const session = sessionJson as { id: string };
 
-      return { sessionId: session.id, interview };
+      return { sessionId: session.id, interview: toPublicInterview(interview) };
     }),
 
   createPreview: protectedProcedure
@@ -209,7 +210,7 @@ export const sessionRouter = router({
           .single();
 
         if (existingSession) {
-          return { sessionId: existingSession.id, interview, isExisting: true };
+          return { sessionId: existingSession.id, interview: toPublicInterview(interview), isExisting: true };
         }
       }
 
@@ -235,7 +236,7 @@ export const sessionRouter = router({
       }
 
       const session = sessionJson as { id: string };
-      return { sessionId: session.id, interview, isExisting: false };
+      return { sessionId: session.id, interview: toPublicInterview(interview), isExisting: false };
     }),
 
   getById: publicProcedure
@@ -258,7 +259,10 @@ export const sessionRouter = router({
         throw new TRPCError({ code: "NOT_FOUND" });
       }
 
-      return session;
+      return {
+        ...toPublicSession(session),
+        interview: toPublicInterview(session.interview),
+      };
     }),
 
   sendMessage: publicProcedure

@@ -10,6 +10,7 @@
 import { randomUUID } from "crypto";
 import { config } from "dotenv";
 import { WebSocket, WebSocketServer } from "ws";
+import { relayGuard } from "./relay-guard";
 import { maxFollowUpsForDepth } from "../src/lib/follow-up-depth";
 import { createLogger } from "../src/lib/logger";
 import {
@@ -404,7 +405,7 @@ const OPENAI_TOOLS = [{
 
 // ── Relay server ────────────────────────────────────────────────────
 
-const wss = new WebSocketServer({ port: RELAY_PORT });
+const wss = new WebSocketServer({ port: RELAY_PORT, ...relayGuard() });
 log.info(`OpenAI voice relay listening on ws://localhost:${RELAY_PORT}`);
 log.info(`Deployment: ${AZURE_DEPLOYMENT}, Voice: ${AZURE_VOICE}`);
 log.info(

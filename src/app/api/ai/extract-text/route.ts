@@ -1,7 +1,9 @@
 import { getAuthUser } from "@/lib/auth";
 import { createLogger } from "@/lib/logger";
 import { fetchUrlWithReaderFallback } from "@/lib/url-fetch";
-import * as cheerio from "cheerio";
+import { htmlToText } from "@/lib/html-to-text";
+import { MAX_PDF_BYTES, PayloadTooLargeError, readFormData } from "@/lib/request-guards";
+import { BlockedUrlError } from "@/lib/safe-fetch";
 
 const log = createLogger("api/ai/extract-text");
 
@@ -17,22 +19,6 @@ function truncate(text: string): string {
   return text.slice(0, MAX_TEXT_LENGTH) + "\n\n[...truncated]";
 }
 
-function htmlToText(html: string): string {
-  const $ = cheerio.load(html);
-  $("script, style, noscript, svg, img, video, audio, iframe, nav, footer, header").remove();
-
-  const mainContent =
-    $("main").text() ||
-    $("article").text() ||
-    $('[role="main"]').text() ||
-    $("body").text();
-
-  return mainContent
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
 export async function POST(req: Request) {
   try {
     const user = await getAuthUser();
@@ -40,7 +26,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const formData = await req.formData();
+    const formData = await readFormData(req, MAX_PDF_BYTES);
     const file = formData.get("file") as File | null;
     const url = formData.get("url") as string | null;
 
@@ -105,6 +91,12 @@ export async function POST(req: Request) {
 
     return Response.json({ text: truncate(extractedText) });
   } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ error: err.message }, { status: 413 });
+    }
+    if (err instanceof BlockedUrlError) {
+      return Response.json({ error: err.message }, { status: 400 });
+    }
     log.error("Text extraction error:", err);
     const message =
       err instanceof Error ? err.message : "Internal server error";
